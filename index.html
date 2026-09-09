@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>서울 아파트가격 대시보드</title>
+<meta name="description" content="서울 아파트 매매가격 추이, 선행지표 시차상관, 3·6·12개월 가격 전망">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --accent:#0066cc;
+    --up:#ff3b30;
+    --down:#0066cc;
+    --bg:#f5f5f7;
+    --card:#ffffff;
+    --card-2:#f0f0f2;
+    --ink:#1d1d1f;
+    --ink-dim:#6e6e73;
+    --ink-faint:#a1a1a6;
+    --hairline:#e0e0e0;
+    --shadow:0 3px 30px rgba(0,0,0,.08);
+    --hero-bg:#1d1d1f;
+    --hero-ink:#f5f5f7;
+    --radius:18px;
+    --radius-sm:12px;
+    --heat-pos:#0066cc;
+    --heat-neg:#ff3b30;
+    --heat-mid:#f0f0f2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --accent:#0a84ff;
+      --up:#ff453a;
+      --down:#0a84ff;
+      --bg:#000000;
+      --card:#1c1c1e;
+      --card-2:#242426;
+      --ink:#f5f5f7;
+      --ink-dim:#98989d;
+      --ink-faint:#636366;
+      --hairline:#38383a;
+      --shadow:0 3px 30px rgba(0,0,0,.5);
+      --hero-bg:#1c1c1e;
+      --hero-ink:#f5f5f7;
+      --heat-pos:#0a84ff;
+      --heat-neg:#ff453a;
+      --heat-mid:#242426;
+    }
+  }
+  :root[data-theme="dark"]{
+    --accent:#0a84ff; --up:#ff453a; --down:#0a84ff;
+    --bg:#000000; --card:#1c1c1e; --card-2:#242426;
+    --ink:#f5f5f7; --ink-dim:#98989d; --ink-faint:#636366;
+    --hairline:#38383a; --shadow:0 3px 30px rgba(0,0,0,.5);
+    --hero-bg:#1c1c1e; --hero-ink:#f5f5f7;
+    --heat-pos:#0a84ff; --heat-neg:#ff453a; --heat-mid:#242426;
+  }
+
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;
+    line-height:1.47; -webkit-font-smoothing:antialiased;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .num{ font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; }
+
+  .wrap{ max-width:900px; margin:0 auto; padding:0 16px 60px; }
+
+  header.top{ padding:28px 0 18px; }
+  .eyebrow{ font-size:13px; font-weight:600; color:var(--accent); letter-spacing:0.01em; margin-bottom:6px; }
+  h1{ font-size:28px; font-weight:700; letter-spacing:-0.02em; margin:0 0 8px; text-wrap:balance; }
+  .sub{ color:var(--ink-dim); font-size:14.5px; max-width:60ch; }
+
+  /* quick nav */
+  .quicknav{ display:flex; gap:8px; overflow-x:auto; padding:14px 0 4px; margin:0 -16px; padding-left:16px; padding-right:16px; scrollbar-width:none; }
+  .quicknav::-webkit-scrollbar{ display:none; }
+  .quicknav a{
+    flex:none; font-size:13px; font-weight:600; color:var(--ink-dim);
+    background:var(--card); border:1px solid var(--hairline);
+    padding:8px 14px; border-radius:99px; text-decoration:none; white-space:nowrap;
+  }
+
+  section{ margin-top:34px; scroll-margin-top:16px; }
+  h2{ font-size:20px; font-weight:700; letter-spacing:-0.01em; margin:0 0 4px; }
+  .section-desc{ color:var(--ink-dim); font-size:13.5px; margin:0 0 14px; max-width:64ch; }
+
+  /* Hero ticker */
+  .hero{
+    background:var(--hero-bg); color:var(--hero-ink);
+    border-radius:var(--radius); padding:24px 22px; box-shadow:var(--shadow);
+    display:flex; flex-direction:column; gap:14px;
+  }
+  .hero-row{ display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .hero-label{ font-size:13px; color:rgba(245,245,247,.6); font-weight:600; }
+  .hero-value{ font-size:44px; font-weight:700; letter-spacing:-0.02em; }
+  .hero-pill{ display:inline-flex; align-items:center; gap:4px; font-size:14px; font-weight:700; padding:5px 11px; border-radius:99px; }
+  .hero-pill.up{ background:rgba(255,59,48,.18); color:#ff6961; }
+  .hero-pill.down{ background:rgba(10,132,255,.18); color:#5ac8fa; }
+  .hero-meta{ font-size:12.5px; color:rgba(245,245,247,.5); }
+  .hero-stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; padding-top:8px; border-top:1px solid rgba(245,245,247,.12); }
+  .hero-stat-label{ font-size:11.5px; color:rgba(245,245,247,.5); margin-bottom:2px; }
+  .hero-stat-value{ font-size:17px; font-weight:700; }
+  .hero-stat-value.up{ color:#ff6961; }
+  .hero-stat-value.down{ color:#5ac8fa; }
+  #heroChart{ margin-top:2px; }
+
+  /* Generic card */
+  .card{ background:var(--card); border:1px solid var(--hairline); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 18px 14px; }
+  .card + .card{ margin-top:10px; }
+  .card-title{ font-size:15px; font-weight:700; margin-bottom:2px; }
+  .card-note{ font-size:12px; color:var(--ink-faint); margin-bottom:10px; }
+
+  .grid{ display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:640px){ .grid.cols-2{ grid-template-columns:1fr 1fr; } .grid.cols-3{ grid-template-columns:1fr 1fr 1fr; } }
+
+  /* KPI grouped list (Apple Health style) */
+  .kpi-list{ background:var(--card); border-radius:var(--radius); border:1px solid var(--hairline); box-shadow:var(--shadow); overflow:hidden; }
+  .kpi-group-header{ font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; color:var(--ink-faint); padding:14px 18px 6px; }
+  .kpi-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 18px; border-top:1px solid var(--hairline); gap:12px; }
+  .kpi-group-header + .kpi-row{ border-top:none; }
+  .kpi-row-name{ font-size:14.5px; font-weight:500; }
+  .kpi-row-right{ text-align:right; }
+  .kpi-row-value{ font-size:15px; font-weight:700; }
+  .kpi-row-sub{ font-size:12px; margin-top:1px; }
+  .kpi-row-sub.up{ color:var(--up); }
+  .kpi-row-sub.down{ color:var(--down); }
+  .kpi-row-sub.flat{ color:var(--ink-faint); }
+
+  svg.chart{ width:100%; height:auto; display:block; overflow:visible; }
+  .axis-label{ font-size:9.5px; fill:var(--ink-faint); font-family:-apple-system,sans-serif; }
+  .gridline{ stroke:var(--hairline); stroke-width:1; }
+  .legend{ display:flex; flex-wrap:wrap; gap:10px 14px; font-size:11.5px; color:var(--ink-dim); margin-top:8px; }
+  .legend-item{ display:flex; align-items:center; gap:5px; }
+  .legend-swatch{ width:10px; height:3px; border-radius:2px; display:inline-block; }
+
+  /* Forecast cards */
+  .forecast-value{ font-size:32px; font-weight:700; margin:4px 0; }
+  .forecast-value.up{ color:var(--up); }
+  .forecast-value.down{ color:var(--down); }
+  .forecast-fit{ display:flex; gap:14px; font-size:11px; color:var(--ink-dim); border-top:1px solid var(--hairline); padding-top:10px; margin-top:8px; }
+  .forecast-fit b{ color:var(--ink); }
+
+  /* Signal list */
+  .sig-bar-track{ width:80px; height:7px; background:var(--card-2); border-radius:4px; position:relative; overflow:hidden; flex:none; }
+  .sig-bar-fill{ position:absolute; top:0; bottom:0; border-radius:4px; }
+  .sig-bar-mid{ position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--hairline); }
+
+  /* Heatmap */
+  .heatmap-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius-sm); }
+  table.heatmap{ border-collapse:collapse; font-size:10px; }
+  table.heatmap th{ font-weight:500; color:var(--ink-dim); padding:4px 5px; text-align:left; white-space:nowrap; }
+  table.heatmap th.col-h{ writing-mode:vertical-rl; transform:rotate(180deg); padding:5px 2px; vertical-align:bottom; height:74px; }
+  table.heatmap td{ width:30px; height:24px; text-align:center; color:var(--ink); border:1px solid var(--bg); }
+  table.heatmap td.diag{ background:var(--card-2)!important; color:var(--ink-faint); }
+
+  /* Data table */
+  .table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius-sm); }
+  table.data{ border-collapse:collapse; width:100%; font-size:11.5px; min-width:640px; }
+  table.data th, table.data td{ padding:7px 9px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--hairline); }
+  table.data th:first-child, table.data td:first-child{ text-align:left; position:sticky; left:0; background:var(--card); }
+  table.data th{ color:var(--ink-dim); font-weight:600; font-size:10.5px; }
+
+  .advisory{ background:var(--card-2); border-radius:var(--radius); padding:16px 18px; }
+  .advisory-title{ font-size:12px; font-weight:700; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.03em; margin-bottom:8px; }
+  .advisory ul{ margin:0; padding-left:18px; font-size:13px; color:var(--ink); }
+  .advisory li{ margin-bottom:6px; }
+  .advisory li:last-child{ margin-bottom:0; }
+
+  .synthesis{ background:color-mix(in srgb, var(--accent) 8%, var(--card)); border-radius:var(--radius); padding:16px 18px; margin-top:10px; }
+  .synthesis p{ margin:0 0 8px; font-size:13.5px; line-height:1.6; }
+  .synthesis p:last-child{ margin-bottom:0; }
+  .synthesis strong{ color:var(--accent); }
+
+  details.more summary{ cursor:pointer; font-size:13px; font-weight:600; color:var(--accent); padding:10px 2px; list-style:none; }
+  details.more summary::-webkit-details-marker{ display:none; }
+  details.more summary::before{ content:'▸ '; }
+  details.more[open] summary::before{ content:'▾ '; }
+
+  footer{ margin-top:44px; padding-top:16px; border-top:1px solid var(--hairline); font-size:11.5px; color:var(--ink-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+
+  .loading{ padding:40px 0; text-align:center; color:var(--ink-faint); font-size:14px; }
+
+  @media (max-width:420px){
+    .hero-value{ font-size:36px; }
+    h1{ font-size:24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">아파트가격 예측모델</div>
+    <h1>서울 아파트가격 대시보드</h1>
+    <p class="sub">한국부동산원 매매가격지수와 한국은행·국토교통부 선행지표 14종으로 가격 추이·동행 지표·전망을 정리했다.</p>
+  </header>
+
+  <nav class="quicknav">
+    <a href="#hero">가격</a>
+    <a href="#overlay">동행지표</a>
+    <a href="#lag">시차상관</a>
+    <a href="#forecast">전망</a>
+    <a href="#signal">현재신호</a>
+    <a href="#kpi">지표스냅샷</a>
+    <a href="#corr">상관관계</a>
+  </nav>
+
+  <div id="app" class="loading">불러오는 중…</div>
+</div>
+
+<script>
+const fmtMonth = m => m.slice(0,4)+'.'+m.slice(4,6);
+const fmtNum = (v,d) => (v===null||v===undefined||isNaN(v)) ? '—' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const META = {
+  base_rate:{label:'기준금리', unit:'%', group:'금리'},
+  gb3y:{label:'국고채 3년', unit:'%', group:'금리'},
+  corp3y_aa:{label:'회사채 3년(AA-)', unit:'%', group:'금리'},
+  mortgage_rate_new:{label:'신규 주담대금리', unit:'%', group:'금리'},
+  loan_rate_avg_new:{label:'신규 대출평균금리', unit:'%', group:'금리'},
+  hh_loan_balance:{label:'가계대출 잔액', unit:'조원', group:'신용', scale:0.001},
+  housing_loan_balance:{label:'주택관련대출 잔액', unit:'조원', group:'신용', scale:0.001},
+  kospi:{label:'KOSPI', unit:'pt', group:'시장·심리'},
+  housing_csi:{label:'주택가격전망 CSI', unit:'index', group:'시장·심리'},
+  cpi:{label:'소비자물가지수', unit:'2020=100', group:'물가'},
+  unsold_national:{label:'미분양(전국)', unit:'호', group:'공급'},
+  unsold_capital_region:{label:'미분양(수도권)', unit:'호', group:'공급'},
+  permits_national:{label:'인허가(전국)', unit:'호/월', group:'공급'},
+  permits_seoul:{label:'인허가(서울)', unit:'호/월', group:'공급'},
+};
+const GROUP_ORDER = ['금리','신용','시장·심리','물가','공급'];
+const CORE_SIX = ['mortgage_rate_new','hh_loan_balance','kospi','housing_csi','unsold_national','gb3y'];
+function digitsFor(key){
+  if(['base_rate','gb3y','corp3y_aa','mortgage_rate_new','loan_rate_avg_new'].includes(key)) return 2;
+  if(key==='cpi') return 1;
+  return 0;
+}
+
+fetch('data.json?v='+Date.now(), {cache:'no-store'})
+  .then(r=>r.json())
+  .then(DATA=>render(DATA))
+  .catch(err=>{
+    document.getElementById('app').innerHTML = '<div class="loading">데이터를 불러오지 못했습니다. (data.json 확인)</div>';
+    console.error(err);
+  });
+
+function render(DATA){
+  const V1 = DATA.v1, V2 = DATA.v2, V3 = DATA.v3;
+  const app = document.getElementById('app');
+  app.className = '';
+  app.innerHTML = `
+    <section id="hero">
+      <div class="hero">
+        <div class="hero-row">
+          <div>
+            <div class="hero-label">서울 아파트 매매가격지수</div>
+            <div class="hero-value num" id="heroValue">–</div>
+          </div>
+          <div id="heroPill"></div>
+        </div>
+        <div class="hero-meta" id="heroMeta"></div>
+        <div id="heroChart"></div>
+        <div class="legend" style="color:rgba(245,245,247,.6);">
+          <span class="legend-item"><span class="legend-swatch" style="background:#ff6961"></span>서울</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#5ac8fa"></span>수도권</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:rgba(245,245,247,.4)"></span>전국</span>
+        </div>
+        <div class="hero-stats">
+          <div><div class="hero-stat-label">2024.03 저점 대비</div><div class="hero-stat-value" id="statTrough">–</div></div>
+          <div><div class="hero-stat-label">2021.12 고점 대비</div><div class="hero-stat-value" id="statPeak">–</div></div>
+        </div>
+      </div>
+      <details class="more">
+        <summary>2007~2012 참고 구간 보기 (기준 상이)</summary>
+        <div class="card" style="margin-top:6px;">
+          <div class="card-title">서울 아파트 매매가격지수 — 2007.12~2012.12 (2011.6=100)</div>
+          <div class="card-note">2008년 금융위기 후 반등 → 2010~2012년 하락. 위 2021~2026 시계열과 기준시점이 달라 직접 이어붙일 수 없다.</div>
+          <div id="oldChart"></div>
+        </div>
+      </details>
+      <div class="advisory" style="margin-top:10px;">
+        <div class="advisory-title">읽는 법</div>
+        <ul>
+          <li>상관분석은 부동산원 자동갱신 테이블이 제공하는 <strong>61개월(2021.06~2026.06)</strong>에 한정된다. 2013~2021은 공백.</li>
+          <li>상관은 인과가 아니다 — 방향성 참고용이며 표본이 작다.</li>
+          <li>KOSPI 급등 구간(2025.09→2026.06)은 원자료를 그대로 사용, 교차확인 권장.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="overlay">
+      <h2>가격과 함께 움직인 지표</h2>
+      <p class="section-desc">서울 가격(굵은 선)에 핵심 지표 6개(가는 점선)를 겹쳐본다.</p>
+      <div class="grid cols-2" id="overlayGrid"></div>
+    </section>
+
+    <section id="lag">
+      <h2>시차상관: 몇 개월 앞서나</h2>
+      <p class="section-desc">지표 변화(t) → 서울가격 변화(t+n개월) 상관계수. 상관 강한 순 정렬.</p>
+      <div class="grid cols-2" id="lagGrid"></div>
+    </section>
+
+    <section id="forecast">
+      <h2>가격 전망: 릿지회귀 1차 모델</h2>
+      <p class="section-desc">시차상관 상위 6개 지표로 학습한 릿지회귀. 2026.06 지표 기준 예측치.</p>
+      <div class="grid cols-3" id="forecastGrid"></div>
+      <div class="synthesis" id="forecastSynthesis"></div>
+      <details class="more"><summary>모델 세부사항 (선택 변수·계수·표본수)</summary><div id="forecastDetail"></div></details>
+    </section>
+
+    <section id="signal">
+      <h2>현재 지표가 시사하는 방향</h2>
+      <p class="section-desc">최근 3개월 추세 × 6개월 시차상관 부호로 만든 방향성 신호.</p>
+      <div class="kpi-list" id="signalList"></div>
+      <div class="synthesis" id="signalSynthesis"></div>
+    </section>
+
+    <section id="kpi">
+      <h2>선행지표 14종 스냅샷</h2>
+      <p class="section-desc">가장 최근 관측치와 전년동월대비(YoY).</p>
+      <div id="kpiGroups"></div>
+    </section>
+
+    <section id="corr">
+      <h2>지표 간 상관관계</h2>
+      <p class="section-desc">2006~2026 전체 구간, 수준값 기준 상관계수.</p>
+      <div class="heatmap-wrap"><div id="heatmapHost"></div></div>
+    </section>
+
+    <section id="rawdata">
+      <details class="more"><summary>원자료 테이블 (최근 24개월)</summary>
+        <div class="table-scroll" style="margin-top:8px;"><div id="tableHost"></div></div>
+      </details>
+    </section>
+
+    <footer>
+      <span>한국부동산원(KOSIS) · 한국은행 ECOS · 국토교통 통계누리</span>
+      <span>${DATA.generated}</span>
+    </footer>
+  `;
+
+  // ---- Hero ----
+  (function(){
+    const months = V2.overlap_months;
+    const seoulArr = V2.overlap_price;
+    const latest = seoulArr[seoulArr.length-1];
+    const prev = seoulArr[seoulArr.length-2];
+    const mom = ((latest-prev)/prev*100);
+    document.getElementById('heroValue').textContent = fmtNum(latest,1);
+    const pill = document.getElementById('heroPill');
+    const up = mom>=0;
+    pill.innerHTML = `<span class="hero-pill ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(mom).toFixed(2)}% 전월비</span>`;
+    document.getElementById('heroMeta').textContent = `${fmtMonth(months[months.length-1])} 기준 · 2026.1=100`;
+
+    drawPriceChart(document.getElementById('heroChart'), months, {
+      seoul:seoulArr, capital:V2.overlap_price_capital, nation:V2.overlap_price_nation
+    }, {dark:true, markers:[
+      {month:'202112', label:'107.0'},
+      {month:'202403', label:'94.6'},
+      {month:months[months.length-1], label:fmtNum(latest,1)},
+    ]});
+
+    const peakV=107.0, troughV=94.6;
+    const fromTrough=(latest-troughV)/troughV*100, fromPeak=(latest-peakV)/peakV*100;
+    const t1=document.getElementById('statTrough'); t1.textContent=(fromTrough>=0?'+':'')+fromTrough.toFixed(1)+'%'; t1.className='hero-stat-value '+(fromTrough>=0?'up':'down');
+    const t2=document.getElementById('statPeak'); t2.textContent=(fromPeak>=0?'+':'')+fromPeak.toFixed(1)+'%'; t2.className='hero-stat-value '+(fromPeak>=0?'up':'down');
+
+    drawPriceChart(document.getElementById('oldChart'), V2.old_months, {seoul:V2.old_price}, {});
+  })();
+
+  // ---- Overlay charts ----
+  (function(){
+    const grid = document.getElementById('overlayGrid');
+    const months = V2.overlap_months, price = V2.overlap_price;
+    CORE_SIX.forEach(key=>{
+      const m = META[key];
+      const card = document.createElement('div');
+      card.className='card';
+      card.innerHTML = `<div class="card-title">서울가격 × ${m.label}</div><div class="card-note">좌축=가격지수 · 우축(점선)=${m.label}(${m.unit})</div>`;
+      const host = document.createElement('div'); card.appendChild(host);
+      grid.appendChild(card);
+      const indArr = V2.overlap_indicators[key].map(v=> v===null?null:(m.scale?v*m.scale:v));
+      drawOverlayChart(host, months, price, indArr, m.scale?1:digitsFor(key));
+    });
+  })();
+
+  // ---- Lag bars ----
+  (function(){
+    const grid = document.getElementById('lagGrid');
+    const order = Object.keys(META).sort((a,b)=>Math.abs(V2.lag_corr[b]['6'].corr||0)-Math.abs(V2.lag_corr[a]['6'].corr||0));
+    order.forEach(key=>{
+      const m = META[key];
+      const card = document.createElement('div'); card.className='card';
+      card.innerHTML = `<div class="card-title">${m.label}</div>`;
+      const host = document.createElement('div'); card.appendChild(host);
+      grid.appendChild(card);
+      drawLagBars(host, V2.lag_corr[key]);
+    });
+  })();
+
+  // ---- Forecast ----
+  (function(){
+    const grid = document.getElementById('forecastGrid');
+    const horizons = [{key:'3',label:'3개월 후'},{key:'6',label:'6개월 후'},{key:'12',label:'12개월 후'}];
+    horizons.forEach(h=>{
+      const r = V3[h.key];
+      const dir = r.pred_change_pct>=0?'up':'down';
+      const sign = r.pred_change_pct>=0?'+':'';
+      const card=document.createElement('div'); card.className='card';
+      card.innerHTML = `
+        <div class="card-note" style="margin-bottom:0;">${h.label} · ${fmtMonth(r.target_month)}</div>
+        <div class="forecast-value ${dir} num">${sign}${r.pred_change_pct.toFixed(2)}%</div>
+        <div class="card-note">baseline ${r.baseline_mean_change_pct>=0?'+':''}${r.baseline_mean_change_pct.toFixed(2)}%</div>
+        <div class="forecast-fit"><span>N <b>${r.n_obs}</b></span><span>R² <b>${r.r2_insample.toFixed(2)}</b></span><span>CV R² <b>${r.r2_loo.toFixed(2)}</b></span></div>
+      `;
+      grid.appendChild(card);
+    });
+    const posH = horizons.filter(h=>V3[h.key].pred_change_pct>=0).map(h=>h.label);
+    const negH = horizons.filter(h=>V3[h.key].pred_change_pct<0).map(h=>h.label);
+    let text = '<p>';
+    if(posH.length && negH.length){
+      text += `단기(${posH.join(', ')})는 상승 방향, 그 외(${negH.join(', ')})는 보합에 가깝다. 세 지평 모두 과거 표본 평균보다는 높아, "추가 급락"보다 "보합~완만한 반등" 쪽에 가깝다는 것을 시사한다.`;
+    } else if(posH.length){ text += '3·6·12개월 모두 완만한 상승 방향이다.'; }
+    else { text += '3·6·12개월 모두 보합~하락 방향이다.'; }
+    text += '</p><p>표본 48~57개월의 1차 버전으로, 방향과 대략적 크기의 참고치일 뿐 의사결정 근거로는 부족하다. 2013~2021 공백 해소 후 재학습을 권장한다.</p>';
+    document.getElementById('forecastSynthesis').innerHTML = text;
+
+    const detailHost = document.getElementById('forecastDetail');
+    let html='';
+    horizons.forEach(h=>{
+      const r=V3[h.key];
+      html += `<div class="card" style="margin-top:8px;"><div class="card-title">${h.label} 모델 (${fmtMonth(r.base_month)}→${fmtMonth(r.target_month)})</div>`;
+      const entries = Object.entries(r.coef).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+      entries.forEach(([k,v])=>{
+        const name = META[k]?META[k].label:k;
+        html += `<div class="kpi-row" style="padding:8px 0;"><span class="kpi-row-name">${name}</span><span class="num" style="font-weight:700;color:${v>=0?'var(--up)':'var(--down)'}">${v>=0?'+':''}${v.toFixed(3)}</span></div>`;
+      });
+      html += '</div>';
+    });
+    detailHost.innerHTML = html;
+  })();
+
+  // ---- Signal list ----
+  (function(){
+    const host = document.getElementById('signalList');
+    const rows = Object.keys(META).map(k=>({key:k, ...V2.signal[k]}));
+    rows.sort((a,b)=>Math.abs(b.signal||0)-Math.abs(a.signal||0));
+    const maxAbs = Math.max(...rows.map(r=>Math.abs(r.signal||0)), 0.001);
+    let html = '';
+    rows.forEach(r=>{
+      const m = META[r.key];
+      const trendDir = r.recent_avg_chg===null||r.recent_avg_chg===undefined?'flat':(r.recent_avg_chg>0.001?'up':(r.recent_avg_chg<-0.001?'down':'flat'));
+      const arrow = trendDir==='up'?'▲':(trendDir==='down'?'▼':'–');
+      const unit = ['base_rate','gb3y','corp3y_aa','mortgage_rate_new','loan_rate_avg_new','housing_csi','cpi'].includes(r.key)?'p':'%';
+      const sigDir = r.signal===null||r.signal===undefined?'flat':(r.signal>0.01?'up':(r.signal<-0.01?'down':'flat'));
+      const barWidth = Math.abs(r.signal||0)/maxAbs*100;
+      const barColor = sigDir==='up'?'var(--up)':(sigDir==='down'?'var(--down)':'var(--ink-faint)');
+      html += `<div class="kpi-row">
+        <div>
+          <div class="kpi-row-name">${m.label}</div>
+          <div class="kpi-row-sub ${trendDir}">${arrow} ${r.recent_avg_chg!==null&&r.recent_avg_chg!==undefined?Math.abs(r.recent_avg_chg).toFixed(2):'–'}${unit}/월</div>
+        </div>
+        <div class="sig-bar-track"><div class="sig-bar-mid"></div><div class="sig-bar-fill" style="left:${sigDir==='down'?50-barWidth/2:50}%;width:${barWidth/2}%;background:${barColor};"></div></div>
+      </div>`;
+    });
+    host.innerHTML = html;
+
+    const top = rows.slice(0,4);
+    const upSig = top.filter(r=>r.signal>0.01).map(r=>META[r.key].label);
+    const downSig = top.filter(r=>r.signal<-0.01).map(r=>META[r.key].label);
+    let text='<p>';
+    if(upSig.length) text += `과거 패턴상 가격 상승 방향으로 최근 뚜렷하게 움직인 지표는 <strong>${upSig.join(', ')}</strong>다. `;
+    if(downSig.length) text += `하락 방향 신호가 두드러지는 쪽은 <strong>${downSig.join(', ')}</strong>다.`;
+    text += '</p>';
+    document.getElementById('signalSynthesis').innerHTML = text;
+  })();
+
+  // ---- KPI groups ----
+  (function(){
+    const host = document.getElementById('kpiGroups');
+    let html = '<div class="kpi-list">';
+    GROUP_ORDER.forEach(group=>{
+      const keys = Object.keys(META).filter(k=>META[k].group===group);
+      if(!keys.length) return;
+      html += `<div class="kpi-group-header">${group}</div>`;
+      keys.forEach(k=>{
+        const idx = V1.months.length-1;
+        let li = idx;
+        while(li>=0 && (V1.series[k][li]===null||V1.series[k][li]===undefined)) li--;
+        if(li<0){ html+=`<div class="kpi-row"><span class="kpi-row-name">${META[k].label}</span><span>—</span></div>`; return; }
+        const m = META[k];
+        const val = m.scale ? V1.series[k][li]*m.scale : V1.series[k][li];
+        const digits = m.scale?1:digitsFor(k);
+        const latestMonth = V1.months[li];
+        let yoy=null;
+        const yi = V1.months.indexOf(latestMonth)-12;
+        if(yi>=0){ const prev=V1.series[k][yi]; if(prev!==null&&prev!==undefined&&prev!==0) yoy=(V1.series[k][li]-prev)/Math.abs(prev)*100; }
+        const dir = yoy===null?'flat':(yoy>=0?'up':'down');
+        html += `<div class="kpi-row">
+          <span class="kpi-row-name">${m.label}</span>
+          <div class="kpi-row-right">
+            <div class="kpi-row-value num">${fmtNum(val,digits)} <span style="font-weight:400;color:var(--ink-faint);font-size:12px;">${m.unit}</span></div>
+            <div class="kpi-row-sub ${dir} num">${yoy===null?'–':(yoy>=0?'▲':'▼')+' '+Math.abs(yoy).toFixed(1)+'% YoY'} · ${fmtMonth(latestMonth)}</div>
+          </div>
+        </div>`;
+      });
+    });
+    html += '</div>';
+    host.innerHTML = html;
+  })();
+
+  // ---- Correlation heatmap ----
+  (function(){
+    const host = document.getElementById('heatmapHost');
+    const keys = Object.keys(META);
+    let html = '<table class="heatmap"><thead><tr><th></th>';
+    keys.forEach(k=>html+=`<th class="col-h">${META[k].label}</th>`);
+    html += '</tr></thead><tbody>';
+    keys.forEach(k1=>{
+      html += `<tr><th>${META[k1].label}</th>`;
+      keys.forEach(k2=>{
+        if(k1===k2){ html+='<td class="diag">1.0</td>'; return; }
+        const v = V1.corr_matrix[k1][k2];
+        if(v===null||v===undefined){ html+='<td class="diag">–</td>'; return; }
+        const t = Math.max(-1,Math.min(1,v));
+        const bg = t>=0 ? `color-mix(in srgb, var(--heat-pos) ${Math.round(Math.abs(t)*70)}%, var(--heat-mid))` : `color-mix(in srgb, var(--heat-neg) ${Math.round(Math.abs(t)*70)}%, var(--heat-mid))`;
+        html += `<td style="background:${bg}">${v.toFixed(2)}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    host.innerHTML = html;
+  })();
+
+  // ---- Raw table ----
+  (function(){
+    const host = document.getElementById('tableHost');
+    const keys = Object.keys(META);
+    const months = V1.months.slice(-24);
+    const startIdx = V1.months.length-24;
+    let html = '<table class="data"><thead><tr><th>월</th>';
+    keys.forEach(k=>html+=`<th>${META[k].label}</th>`);
+    html += '</tr></thead><tbody>';
+    months.forEach((m,i)=>{
+      html += `<tr><td>${fmtMonth(m)}</td>`;
+      keys.forEach(k=>{
+        const raw = V1.series[k][startIdx+i];
+        const v = raw===null?null:(META[k].scale?raw*META[k].scale:raw);
+        html += `<td class="num">${fmtNum(v,digitsFor(k))}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    host.innerHTML = html;
+  })();
+}
+
+// ---------- chart drawing (shared) ----------
+function drawPriceChart(container, months, seriesMap, opts){
+  opts = opts || {};
+  const W = 700, H = opts.dark ? 200 : 170, padL = 34, padR = 10, padT = 12, padB = 20;
+  const n = months.length;
+  const allVals = [];
+  Object.values(seriesMap).forEach(arr=>{ if(!arr) return; arr.forEach(v=>{ if(v!==null&&v!==undefined) allVals.push(v); }); });
+  let minV=Math.min(...allVals), maxV=Math.max(...allVals);
+  const pad=(maxV-minV)*0.12||1; minV-=pad; maxV+=pad;
+  const x = i => padL + (i/(n-1))*(W-padL-padR);
+  const y = v => padT + (1-((v-minV)/(maxV-minV)))*(H-padT-padB);
+  const axisColor = opts.dark ? 'rgba(245,245,247,.4)' : null;
+  const gridColor = opts.dark ? 'rgba(245,245,247,.12)' : null;
+
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  const steps=3;
+  for(let s=0;s<=steps;s++){
+    const v=minV+(maxV-minV)*s/steps, yy=y(v);
+    svg += `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="${gridColor||'var(--hairline)'}" stroke-width="1"></line>`;
+    svg += `<text class="axis-label" x="${padL-5}" y="${yy+3}" text-anchor="end" ${axisColor?`fill="${axisColor}"`:''}>${fmtNum(v,1)}</text>`;
+  }
+  months.forEach((m,i)=>{
+    if(m.slice(4,6)==='01'){
+      svg += `<text class="axis-label" x="${x(i)}" y="${H-5}" text-anchor="middle" ${axisColor?`fill="${axisColor}"`:''}>${m.slice(0,4)}</text>`;
+    }
+  });
+
+  const order = opts.dark
+    ? [['nation','rgba(245,245,247,.4)',1.3],['capital','#5ac8fa',1.6],['seoul','#ff6961',2.4]]
+    : [['seoul','var(--accent)',2.4]];
+  order.forEach(([key,color,width])=>{
+    const arr = seriesMap[key]; if(!arr) return;
+    let path=''; let drawing=false;
+    arr.forEach((v,i)=>{ if(v===null||v===undefined){drawing=false;return;} path+=`${drawing?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)} `; drawing=true; });
+    svg += `<path fill="none" stroke="${color}" stroke-width="${width}" d="${path}"></path>`;
+  });
+
+  if(opts.markers){
+    opts.markers.forEach(mk=>{
+      const i = months.indexOf(mk.month); if(i<0) return;
+      const v = seriesMap.seoul[i]; const cx=x(i), cy=y(v);
+      svg += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${opts.dark?'#1d1d1f':'var(--card)'}" stroke="${opts.dark?'#ff6961':'var(--accent)'}" stroke-width="2"></circle>`;
+      const anchor = i>n*0.8?'end':(i<n*0.15?'start':'middle');
+      svg += `<text x="${cx}" y="${cy-9}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${opts.dark?'#f5f5f7':'var(--ink)'}">${mk.label}</text>`;
+    });
+  }
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+function drawOverlayChart(container, months, priceArr, indArr, indDigits){
+  const W = 340, H = 150, padL = 30, padR = 30, padT = 10, padB = 18;
+  const n = months.length;
+  const pv = priceArr.filter(v=>v!==null);
+  let pMin=Math.min(...pv), pMax=Math.max(...pv); const pPad=(pMax-pMin)*0.12||1; pMin-=pPad; pMax+=pPad;
+  const iv = indArr.filter(v=>v!==null&&v!==undefined);
+  let iMin=Math.min(...iv), iMax=Math.max(...iv); const iPad=(iMax-iMin)*0.12||1; iMin-=iPad; iMax+=iPad;
+  const x = i => padL + (i/(n-1))*(W-padL-padR);
+  const yP = v => padT + (1-((v-pMin)/(pMax-pMin)))*(H-padT-padB);
+  const yI = v => padT + (1-((v-iMin)/(iMax-iMin)))*(H-padT-padB);
+
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  const steps=3;
+  for(let s=0;s<=steps;s++){ const yy=padT+(H-padT-padB)*s/steps; svg+=`<line class="gridline" x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}"></line>`; }
+  for(let s=0;s<=steps;s++){ const v=pMax-(pMax-pMin)*s/steps; svg+=`<text class="axis-label" x="${padL-5}" y="${padT+(H-padT-padB)*s/steps+3}" text-anchor="end">${fmtNum(v,1)}</text>`; }
+  for(let s=0;s<=steps;s++){ const v=iMax-(iMax-iMin)*s/steps; svg+=`<text class="axis-label" x="${W-padR+5}" y="${padT+(H-padT-padB)*s/steps+3}" text-anchor="start" fill="var(--accent)">${fmtNum(v,indDigits)}</text>`; }
+  months.forEach((m,i)=>{ if(i%6===0){ svg+=`<text class="axis-label" x="${x(i)}" y="${H-5}" text-anchor="middle">${m.slice(2,4)}.${m.slice(4,6)}</text>`; } });
+
+  let pricePath=''; let drawing=false;
+  priceArr.forEach((v,i)=>{ if(v===null){drawing=false;return;} pricePath+=`${drawing?'L':'M'}${x(i).toFixed(1)},${yP(v).toFixed(1)} `; drawing=true; });
+  svg += `<path fill="none" stroke="var(--ink)" stroke-width="2.2" d="${pricePath}"></path>`;
+
+  let indPath=''; drawing=false;
+  indArr.forEach((v,i)=>{ if(v===null||v===undefined){drawing=false;return;} indPath+=`${drawing?'L':'M'}${x(i).toFixed(1)},${yI(v).toFixed(1)} `; drawing=true; });
+  svg += `<path fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="5 3" d="${indPath}"></path>`;
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+function drawLagBars(container, lagObj){
+  const lags = ['0','3','6','9','12'];
+  const W = 300, H = 130, padL = 26, padR = 26, padT = 6, padB = 4;
+  const rowH = (H-padT-padB)/lags.length;
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  const midX = W/2;
+  svg += `<line x1="${midX}" y1="${padT}" x2="${midX}" y2="${H-padB}" class="gridline"></line>`;
+  lags.forEach((L,i)=>{
+    const cy = padT+rowH*i+rowH/2;
+    const c = lagObj[L]?lagObj[L].corr:null;
+    const barMax = (W-padL-padR)/2;
+    svg += `<text class="axis-label" x="${padL-5}" y="${cy+3}" text-anchor="end">${L}M</text>`;
+    if(c!==null&&c!==undefined){
+      const w = Math.abs(c)*barMax;
+      const color = c>=0 ? 'var(--up)' : 'var(--down)';
+      const xs = c>=0?midX:midX-w;
+      svg += `<rect x="${xs}" y="${cy-rowH*0.28}" width="${w}" height="${rowH*0.56}" rx="2" fill="${color}" opacity="0.85"></rect>`;
+      svg += `<text class="axis-label" x="${c>=0?midX+w+4:midX-w-4}" y="${cy+3}" text-anchor="${c>=0?'start':'end'}" fill="var(--ink)">${c.toFixed(2)}</text>`;
+    } else {
+      svg += `<text class="axis-label" x="${midX}" y="${cy+3}" text-anchor="middle">–</text>`;
+    }
+  });
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+</script>
+</body>
+</html>
